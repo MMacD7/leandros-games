@@ -165,7 +165,7 @@ body.real-dino #a-missile { font-size: 11px; }
   background: linear-gradient(180deg, #fff6c0, #ffc21a 45%, #ff4a0a 55%, #b80e00); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 1.5px rgba(60,10,0,.6); filter: drop-shadow(0 4px 0 #3a0a00) drop-shadow(0 0 18px rgba(255,120,20,.9)); }
 #banner.show { animation: bannerIn 1.9s ease-out forwards; }
 #banner.lv4 { font-size: clamp(40px, 11vh, 92px); }
-@keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-6deg); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(.92) rotate(-3deg); } 20% { transform: translate(-50%, -50%) scale(1.05) rotate(-3deg); } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-3deg); } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1.1) rotate(-3deg); } }
+@keyframes bannerIn { 0% { opacity: 0; transform: translate(-50%, -50%) scale(var(--pop, 2.4)) rotate(-6deg); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(.92) rotate(-3deg); } 20% { transform: translate(-50%, -50%) scale(1.05) rotate(-3deg); } 80% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-3deg); } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1.1) rotate(-3deg); } }
 #b-music.off, #b-voice.off { opacity: .45; text-decoration: line-through; }
 #banner.win { font-size: clamp(44px, 12vh, 104px); color: #ffd84a; -webkit-text-stroke: 2px #7a2a00; text-shadow: 0 0 24px rgba(255,170,40,.9), 0 6px 0 #a23a00, 0 10px 30px rgba(0,0,0,.6); }
 #banner.baby { background: linear-gradient(180deg, #fff, #ffe27a 42%, #ffb03a 70%, #ff6aa8); -webkit-text-stroke: 1.5px #7a3a10; filter: drop-shadow(0 4px 0 #a85a18) drop-shadow(0 0 16px rgba(255,210,80,.9)); font-size: clamp(22px, 6.4vw, 42px); letter-spacing: 1px; white-space: nowrap; }
@@ -612,3 +612,23 @@ body.robos-off #t-robo { display: none; }
 .rb-btn.cool .rb-ic { opacity: .35; }
 /* iPhone landscape: the Farm Fair toast drops below the big "FARM FAIR RIBBON! +25" shout instead of sitting on it */
 @media (max-height: 430px) { body:has(#shout.show:not(.rb-line)) #toast { top: calc(var(--sat) + 56%); } }
+
+/* v5.19.1: loading screen painted from the title sits invisibly under the cards (no second "Leandro's" or load bar peeking between them) */
+#loading.under-ui { background: transparent; } #loading.under-ui > * { visibility: hidden; }
+
+/* ---- v5.19.1: HUD overlap fixes ---- */
+/* SUPER STINKY cooldown: a small number badge on the button's corner instead of a dark disc painted over the emoji and label */
+.stink-btn i, body.farm .stink-btn i { inset: auto; top: -6px; right: -6px; width: 32px; height: 32px; font-size: 16px; border-radius: 50%; background: rgba(10,20,30,.88); border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+.stink-btn.cool b, .stink-btn.cool .dv-ic { opacity: .6; }
+/* Landscape: the round timer (arena), the city SMASHED bar and the farm bar start to the right of the health / boost bars, never over them */
+:root { --hpedge: calc(var(--sal) + 128px + min(34vw, 240px)); }
+@media (min-width: 1000px) and (min-height: 700px) { :root { --hpedge: calc(var(--sal) + 12px + 112px + 20px + 320px + 8px); } }
+@media (orientation: landscape) {
+  #hud-tc { left: max(50%, calc(var(--hpedge) + 82px)); }
+  #citybar { left: max(50%, calc(var(--hpedge) + 10px + min(34vw, 380px) / 2)); width: min(34vw, 380px); }
+}
+/* Ricky & Bobby line: sit below the Jungle Expedition card, not over it */
+body:has(#expedition-box:not(.hidden)) #shout.rb-line { top: calc(var(--sat) + 27%); }
+body:has(#expedition-box:not(.hidden)) #shout.rb-line.show ~ #toast, body:has(#expedition-box:not(.hidden)):has(#shout.rb-line.show) #toast { top: calc(var(--sat) + 44%); }
+@media (max-height: 430px) { body:has(#expedition-box:not(.hidden)) #shout.rb-line { top: calc(var(--sat) + 42%); } body:has(#expedition-box:not(.hidden)):has(#shout.rb-line.show) #toast { top: calc(var(--sat) + 60%); } }
+@media (orientation: portrait) { body:has(#expedition-box:not(.hidden)) #shout.rb-line { top: calc(var(--sat) + 23%); } body:has(#expedition-box:not(.hidden)):has(#shout.rb-line.show) #toast { top: 28%; } }
