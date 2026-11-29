@@ -1,5 +1,11 @@
 # Leandro's Robo Dino Island
 
+## v5.19.1
+* Livelier Jungle Island: wild dinos now spawn in a ring around Leandro (mostly in front of the camera) instead of anywhere on the whole island, the living-dino cap on Jungle Island is higher (9 / 12 / 13 / 14 by graphics tier, was 6 / 8 / 10 / 12 spread over the entire island), and dinos that fall behind more than 135 m are recycled up front. Real dinos and Robo Dinos still mix, the Robo Dinos ON/OFF switch is still respected, and spawns keep clear of the turbo rings, power shrine and beacon.
+* Farm boy fix: Leandro's standing idle pose used arm angles written for a T-pose, but his model is built with the arms already angled down, so the old numbers swung the arms back up and out. His arms now hang naturally at idle (with a tiny breathing sway) and swing when he walks or runs, also after riding the horse, tractor or lion.
+* HUD and camera fixes: the Expedition Stamp banner now fits the screen (its pop-in no longer starts wider than the display); the Ricky & Bobby line sits below the Jungle Expedition card; the Mega City SMASHED bar and the Battle Arena round timer start to the right of the health and boost bars; the Farm SUPER STINKY countdown is a small badge on the button's corner instead of a disc over its label; a banner, toast, or Ricky & Bobby cooldown no longer follows Leandro to the next level; the loading screen no longer paints a second "Leandro's" behind the title cards; grass is cleared around the turbo rings and the chase camera rides higher near them; and the chase camera lifts over terrain that blocks the view (the Battle Arena rim).
+* Only 3 wild Jungle dinos chase Leandro at a time, so the extra roaming dinos stay a fun crowd, not a swarm.
+
 ## v5.19.0
 * Core Jungle Island expansion (js/islandplus.js). Volcano Turbo Boost Rings: 6 glowing fiery-gold rings climb the volcano's lower west slope. Dash through one for a whoosh, fiery sparks, a short speed burst and +8 bolts. Clear all 6 for a VOLCANO TURBO RUN (+30 bolts). The rings come back 18 seconds later so you can run it again, and the radar shows the active ones in orange.
 * Waterfall Dino Power Shrine: a glowing turquoise pad under a crystal arch beside the waterfall pool. Step on it for a 12-second Super Dino Surge (full heal, unlimited boost, turquoise aura, +15 bolts). It recharges for 20 seconds.
