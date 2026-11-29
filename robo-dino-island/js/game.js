@@ -219,9 +219,9 @@ export class Game {
   unrobo(def) { if (this.robos !== false || !this.isRobot(def)) return def; return DINOS.find(d => d.id === UNROBO[def.id]) || DINOS.find(d => d.id === 'trex'); }
   spawnEnemy(x, z, level, defId, opts) {
     // wild island life is a mix of real dinos and robots (alternating-ish so both always show up)
-    this.mixN = (this.mixN || 0) + 1; const wantReal = this.robos === false ? true : this.r() < 0.35 ? this.r() < 0.5 : this.mixN % 2 === 0;
+    this.mixN = (this.mixN || 0) + 1; const wantReal = this.robos === false ? true : this.level === 'jungle' && this.mode === 'roam' ? this.r() < 0.4 : this.r() < 0.35 ? this.r() < 0.5 : this.mixN % 2 === 0; // v5.19.1: Jungle Island leans a little toward the robots (real dino packs add extra reals), so it stays a real-vs-robot mix
     let pickFrom;
-    const roidNow = this.r() < 0.3 && this.level !== 'ocean'; // v5: the supercharged dinos show up everywhere (on land)
+    const roidNow = this.r() < (this.level === 'jungle' ? 0.15 : 0.3) && this.level !== 'ocean'; // v5.19.1: fewer supercharged picks on Jungle Island so the real / robot mix stays even // v5: the supercharged dinos show up everywhere (on land)
     if (roidNow) pickFrom = DINOS.filter(d => ROID.includes(d.id) && !(d.fly && this.mode === 'battle' && this.level !== 'peak'));
     else if (this.level === 'peak') { // Dragon Peak: dragons rule the skies, plus the new dinos and mechs on the ground
       const NEW = ['giga', 'allo', 'dilo', 'pachy', 'para', 'gmech', 'dblast', 'trex', 'rex'];
@@ -245,14 +245,20 @@ export class Game {
     return e;
   }
   roamSpawnPoint() {
+    // v5.19.1 Jungle Island: spawn in a ring around Leandro (mostly in front of the camera), not anywhere on the whole island,
+    // so the cap of living dinos is spent where he can actually see them. Other levels keep the old island-wide spawn.
+    const P = this.player, live = this.level === 'jungle' && P && this.camera, I = this.island, lim = (this.world && this.world.playR) || 380;
+    const near = (x, z) => { if (!I) return false; for (const r of I.rings) if (Math.hypot(x - r.x, z - r.z) < 14) return true; return Math.hypot(x - I.shrine.x, z - I.shrine.z) < 14 || Math.hypot(x - I.beacon.x, z - I.beacon.z) < 16; }; // keep the v5.19 landmarks clear
     for (let t = 0; t < 40; t++) {
-      const big = this.world && this.world.playR > 400;
-      const a = this.r() * Math.PI * 2, d = (big ? 90 : 60) + this.r() * (big ? 360 : 220), x = Math.cos(a) * d * 0.9, z = Math.sin(a) * d * 0.9;
+      const big = this.world && this.world.playR > 400; let x, z;
+      if (live && t < 32) { const cp = this.camera.position, fwd = Math.atan2(P.pos.x - cp.x, P.pos.z - cp.z), a = this.r() < 0.85 ? fwd + (this.r() - 0.5) * 1.7 : this.r() * Math.PI * 2, d = 56 + this.r() * 50; x = P.pos.x + Math.sin(a) * d; z = P.pos.z + Math.cos(a) * d; if (Math.hypot(x, z) > lim * 0.92) continue; }
+      else { const a = this.r() * Math.PI * 2, d = (big ? 90 : 60) + this.r() * (big ? 360 : 220); x = Math.cos(a) * d * 0.9; z = Math.sin(a) * d * 0.9; }
       const h = this.world.height(x, z);
       if (h < 1.5 || h > 40) continue; if (Math.hypot(x - BASE.x, z - BASE.z) < 75) continue;
       if (this.player && Math.hypot(x - this.player.pos.x, z - this.player.pos.z) < 45) continue;
-      if (this.player && t < 30 && Math.hypot(x - this.player.pos.x, z - this.player.pos.z) > (big ? 340 : 200)) continue; // keep new arrivals near the action
+      if (!live && this.player && t < 30 && Math.hypot(x - this.player.pos.x, z - this.player.pos.z) > (big ? 340 : 200)) continue; // keep new arrivals near the action
       if (Math.hypot(x - VOLC.x, z - VOLC.z) < 30) continue;
+      if (near(x, z)) continue;
       if (this.world.city && this.world.city.blocked(x, z, 5)) continue; // not inside a skyscraper
       return [x, z, 1 + Math.min(3, Math.floor(Math.hypot(x - BASE.x, z - BASE.z) / 90))];
     }
@@ -1061,6 +1067,7 @@ export class Game {
     if (!p.alive && this.player !== p) return;
 
     // enemies
+    this._chasers = 0; for (const e of this.enemies) if (e.alive && e.ai.state === 'chase') this._chasers++;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (e.gone) { e.remove(); this.enemies.splice(i, 1); continue; } // v5: stampede runners leave the map
@@ -1081,11 +1088,16 @@ export class Game {
 
     // spawning
     if (this.mode === 'roam' && !this.farm && !(this.world && this.world.stomp)) { this.spawnT -= dt; const alive = this.enemies.filter(e => e.alive).length;
-      if (this.spawnT <= 0 && alive < Math.min(this.maxEnemies(), this.quality.enemies)) { this.spawnT = this.hype && this.hype.on ? (alive < 4 ? 0.9 : 1.6) : 2.5; if (this.hype && this.hype.on) this.hype.n.quickSpawns++; // v5.4: shorter lulls on Jungle Island
+      const live = this.level === 'jungle', cap = live ? this.quality.lively || this.quality.enemies : Math.min(this.maxEnemies(), this.quality.enemies); // v5.19.1 Jungle Island runs a livelier, player-centred population
+      if (this.spawnT <= 0 && alive < cap) { this.spawnT = live ? (alive < cap - 4 ? 0.5 : 1.3) : this.hype && this.hype.on ? (alive < 4 ? 0.9 : 1.6) : 2.5; if (this.hype && this.hype.on) this.hype.n.quickSpawns++; // v5.4: shorter lulls on Jungle Island
         const [x, z, l] = this.roamSpawnPoint(); this.spawnEnemy(x, z, l); }
       this.stampT = (this.stampT ?? 70) - dt; if (this.stampT <= 0) { this.stampT = 75 + this.r() * 60; if (p.alive) this.stampede(); }
       // despawn very far enemies so the island stays lively near the player
-      for (let i = this.enemies.length - 1; i >= 0; i--) { const e = this.enemies[i]; if (e.alive && e.pos.distanceTo(p.pos) > (this.world && this.world.playR > 400 ? 360 : 260)) { e.remove(); this.enemies.splice(i, 1); } } }
+      let fx0 = 0, fz0 = 0; if (live) { fx0 = p.pos.x - this.camera.position.x; fz0 = p.pos.z - this.camera.position.z; const fl = Math.hypot(fx0, fz0) || 1; fx0 /= fl; fz0 /= fl; }
+      for (let i = this.enemies.length - 1; i >= 0; i--) { const e = this.enemies[i];
+        if (live && e.alive && !e.rally && !e.stampede && e.ai.state !== 'chase') { const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, dd = Math.hypot(dx, dz) || 1; // v5.19.1: a dino left well behind Leandro for a few seconds is recycled up front, so the roaming crowd stays in view
+          if (dd > 60 && (dx * fx0 + dz * fz0) / dd < -0.2) { e._behindT = (e._behindT || 0) + dt; if (e._behindT > 4) { e.remove(); this.enemies.splice(i, 1); continue; } } else e._behindT = 0; }
+        if (e.alive && !e.rally && e.pos.distanceTo(p.pos) > (live ? 135 : this.world && this.world.playR > 400 ? 360 : 260)) { e.remove(); this.enemies.splice(i, 1); } } }
     else if (this.battle && !this.battle.over) {
       this.battle.t -= dt; if (music.setIntensity) music.setIntensity(clamp(this.enemies.filter(e => e.alive).length / 8 + (this.battle.boss ? 0.5 : 0), 0, 1)); if (this.enemies.length === 0) {
         if (this.battle.shortRun && this.battle.wave >= 3) { this.battle.runComplete = true; this.endBattle(); }
@@ -1145,7 +1157,7 @@ export class Game {
     if (ai.state === 'patrol') {
       if (!ai.wp || ai.t <= 0 || Math.hypot(ai.wp.x - e.pos.x, ai.wp.z - e.pos.z) < 4) { const a = this.r() * 6.28; ai.wp = new THREE.Vector3(ai.home.x + Math.cos(a) * 30, 0, ai.home.z + Math.sin(a) * 30); ai.t = 8; }
       const d = new THREE.Vector3(ai.wp.x - e.pos.x, 0, ai.wp.z - e.pos.z).normalize(); e.move(dt, d, 0.4, false);
-      if (pAlive && (dist < 42 || battle) && !(e.def.gentle && !e.provoked && !battle)) { ai.state = 'chase'; if (e.real && dist < 60) { this.roarAt(e); e.meleeT = e.st.roarCD; } else { e.roar = 1; sfx.roar(1.3 - e.def.scale * 0.35); } }
+      if (pAlive && (dist < 42 || battle) && !(e.def.gentle && !e.provoked && !battle) && (battle || this.level !== 'jungle' || (this._chasers || 0) < 3)) { ai.state = 'chase'; this._chasers = (this._chasers || 0) + 1; /* v5.19.1: a livelier Jungle Island, but only 3 wild dinos chase Leandro at once so the rest roam and look around */ if (e.real && dist < 60) { this.roarAt(e); e.meleeT = e.st.roarCD; } else { e.roar = 1; sfx.roar(1.3 - e.def.scale * 0.35); } }
     } else if (ai.state === 'chase') {
       if (!pAlive || (!battle && (dist > 80 || e.pos.distanceTo(ai.home) > 140))) { ai.state = 'patrol'; ai.wp = null; }
       if (e.real && e.dragon) { this.dragonThink(e, dt, p, dist, toP, pAlive, battle); return; }
@@ -1362,7 +1374,11 @@ export class Game {
     }
     const pitch = (!p.def.hoopster && CC && ck > 0 && CC.pitch !== undefined) ? lerp(c.pitch, CC.pitch, ck) : c.pitch;
     const cp = new THREE.Vector3(tgt.x + Math.sin(c.yaw) * Math.cos(pitch) * c.dist, tgt.y + Math.sin(pitch) * c.dist, tgt.z + Math.cos(c.yaw) * Math.cos(pitch) * c.dist);
-    const gh = Math.max(this.world.height(cp.x, cp.z), 0) + 1.2; if (cp.y < gh) cp.y = gh; if (this.world.ocean && cp.y > SURF - 2) cp.y = SURF - 2; // stay under the waves
+    const gh = Math.max(this.world.height(cp.x, cp.z), 0) + 1.2 + (this.island ? 2.6 * this.island.ringNear(p.pos.x, p.pos.z) : 0); if (cp.y < gh) cp.y = gh; if (this.world.ocean && cp.y > SURF - 2) cp.y = SURF - 2; // stay under the waves
+    if (!this.world.ocean && !p.def.hoopster) { // v5.19.1: terrain between the camera and Leandro (the Battle Arena rim, a hill on a turn) used to fill the screen. Lift the camera just enough to see over whatever the sight line crosses.
+      let lift = 0; for (let i = 1; i <= 8; i++) { const t = i / 8, x = tgt.x + (cp.x - tgt.x) * t, z = tgt.z + (cp.z - tgt.z) * t, over = this.world.height(x, z) + 1.0 - (tgt.y + (cp.y - tgt.y) * t); if (over > 0) lift = Math.max(lift, over / t); }
+      if (lift > 0) cp.y += Math.min(lift, 9);
+    }
     if (this.snapCam && !(p.def.hoopster && this.stomp)) { c.pos.copy(cp); c.look.copy(tgt); this.snapCam = false; }
     if (p.def.hoopster && this.stomp) {
       const s = this.stomp;

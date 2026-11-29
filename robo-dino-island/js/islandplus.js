@@ -31,7 +31,11 @@ export class IslandPlus {
     this.ringM = mk(new THREE.TorusGeometry(R, 0.42, 8, 36), 0xffb23a, 1.7); this.ringM.name = 'volcano-turbo-rings';
     this.ringG = mk(new THREE.TorusGeometry(R - 0.55, 0.24, 6, 30), 0xff4a10, 1.0); this.ringG.name = 'volcano-turbo-rings-glow';
     this.ringT = 0; this.ringDone = 0; this.resetT = 0;
+    // v5.19.1: the slope grass was tall enough to hide the rings (and the camera sat down in it), so keep a clearing around each ring
+    W.grassClear = this.rings.map(r => ({ x: r.x, z: r.z, r: 13 }));
   }
+  // 0..1: how close Leandro is to the ring trail (the chase camera rides higher there so the rings stay in view)
+  ringNear(x, z) { let d = 1e9; for (const r of this.rings) d = Math.min(d, Math.hypot(x - r.x, z - r.z)); return Math.max(0, Math.min(1, (34 - d) / 18)); }
   // ---------- Waterfall Secret Power Shrine: turquoise pad + crystal arch on dry ground beside the falls pool ----------
   buildShrine() {
     const W = this.W; let best = null;

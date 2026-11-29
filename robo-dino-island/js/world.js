@@ -492,13 +492,13 @@ totalEmissiveRadiance += diffuseColor.rgb * 0.22 * max(0.0, dot(-normalize(norma
       const MAX = count, inst = new Float32Array(MAX * 4), tile = 140;
       for (let i = 0; i < MAX; i++) { inst[i * 4] = r() * tile; inst[i * 4 + 1] = r() * tile; inst[i * 4 + 2] = r() * 6.283; inst[i * 4 + 3] = 0.75 + r() * 0.6; }
       ig.setAttribute('aInst', new THREE.InstancedBufferAttribute(inst, 4)); ig.instanceCount = MAX;
-      const u = this.hmUniforms({ uTime: this.windU.uTime, uCenter: { value: new THREE.Vector3() }, uTile: { value: tile }, uRadius: { value: 60 }, uPlayer: { value: new THREE.Vector4(0, 0, 0, 3) }, uHole0: { value: new THREE.Vector3() }, uHole1: { value: new THREE.Vector3() } });
+      const u = this.hmUniforms({ uTime: this.windU.uTime, uCenter: { value: new THREE.Vector3() }, uTile: { value: tile }, uRadius: { value: 60 }, uPlayer: { value: new THREE.Vector4(0, 0, 0, 3) }, uHole0: { value: new THREE.Vector3() }, uHole1: { value: new THREE.Vector3() }, uClr: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) } });
       const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); const peak = this.peak, ocean = this.ocean, farm = this.farm;
       mat.customProgramCacheKey = () => (peak ? 'grass-peak-' : ocean ? 'grass-ocean-' : farm ? 'grass-farm-' : 'grass-jungle-') + isFlower;
       mat.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, u);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aInst; uniform sampler2D uHM; uniform float uS, uN, uTime, uTile, uRadius; uniform vec3 uCenter; uniform vec4 uPlayer; uniform vec3 uHole0; uniform vec3 uHole1; varying float vY; varying float vVar;`)
+attribute vec4 aInst; uniform sampler2D uHM; uniform float uS, uN, uTime, uTile, uRadius; uniform vec3 uCenter; uniform vec4 uPlayer; uniform vec3 uHole0; uniform vec3 uHole1; uniform vec3 uClr[6]; varying float vY; varying float vVar;`)
           .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
           .replace('#include <begin_vertex>', `
 vec2 base = aInst.xy;
@@ -512,6 +512,7 @@ float sc = aInst.w * smoothstep(hsh - 0.08, hsh + 0.08, dens) * (1.0 - smoothste
 float hA = length(wp - uHole0.xy); float hB = length(wp - uHole1.xy);
 if (uHole0.z > 0.4) sc *= smoothstep(uHole0.z * 0.35, uHole0.z, hA);
 if (uHole1.z > 0.4) sc *= smoothstep(uHole1.z * 0.35, uHole1.z, hB);
+for (int ci = 0; ci < 6; ci++) { if (uClr[ci].z > 0.4) sc *= smoothstep(uClr[ci].z * 0.4, uClr[ci].z, length(wp - uClr[ci].xy)); } // v5.19.1 grass-free clearings (the turbo rings)
 float c = cos(aInst.z), s = sin(aInst.z);
 vec3 p = position * vec3(1.0, (0.6 + 0.45 * dens) * ${this.ocean ? (isFlower ? '1.6' : '2.8') : '1.0'}, 1.0) * sc;
 p = vec3(c * p.x - s * p.z, p.y, s * p.x + c * p.z);
@@ -639,6 +640,7 @@ vec4 diffuseColor = vec4(mix(vec3(0.02,0.07,0.01), tip, smoothstep(0.0, 1.0, vY)
     for (const g of [this.grass, this.flowers]) {
       g.u.uCenter.value.set(cx, 0, cz); g.u.uPlayer.value.set(player.x, 0, player.z, 3.2 * (player.scale || 1));
       const a = holes[0], b = holes[1];
+      if (g.u.uClr) { const C = this.grassClear || []; for (let i = 0; i < 6; i++) { const k = C[i]; g.u.uClr.value[i].set(k ? k.x : 0, k ? k.z : 0, k ? k.r : 0); } }
       if (g.u.uHole0) { g.u.uHole0.value.set(a ? a.x : 0, a ? a.z : 0, a ? a.r : 0); g.u.uHole1.value.set(b ? b.x : 0, b ? b.z : 0, b ? b.r : 0); }
     }
     this.lodTimer -= dt; if (this.lodTimer <= 0) { this.lodTimer = 0.4; this.updateLOD(cam, player); }

@@ -37,6 +37,7 @@ function mats() {
   return MATS;
 }
 
+const IDLE_ARM_Z = -0.62; // idle arm hang (radians about the arm bone's Z), see Rider.locomotion
 export class Rider {
   constructor() {
     const m = mats(), add = (p, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
@@ -477,10 +478,12 @@ diffuseColor.rgb = hoopSuit(vBind, suitLum);`);
       const breathe = Math.sin(this.idleT * 1.7) * 0.045;
       this.bendBone('mixamorig:Spine', 0.08 + breathe, 0, 0);
       this.bendBone('mixamorig:Spine1', 0.05 + breathe * 0.6, 0, 0);
-      this.bendBone('mixamorig:LeftArm', 0.35, 0.1, 1.25);
-      this.bendBone('mixamorig:RightArm', 0.35, -0.1, -1.25);
-      this.bendBone('mixamorig:LeftForeArm', -0.55, 0, 0);
-      this.bendBone('mixamorig:RightForeArm', -0.55, 0, 0);
+      // v5.19.1: leandro.glb binds with the arms already angled ~45 deg down (A-pose). The old idle numbers (Z = +-1.25) were written
+      // for a flat T-pose and, from this bind pose, swung the arms back UP and out. Negative Z on the left / positive on the right lets them hang.
+      this.bendBone('mixamorig:LeftArm', 0.08, 0.05, IDLE_ARM_Z);
+      this.bendBone('mixamorig:RightArm', 0.08, -0.05, -IDLE_ARM_Z);
+      this.bendBone('mixamorig:LeftForeArm', -0.3 + Math.sin(this.idleT * 1.7) * 0.03, 0, 0);
+      this.bendBone('mixamorig:RightForeArm', -0.3 + Math.sin(this.idleT * 1.7 + 1) * 0.03, 0, 0);
       this.bendBone('mixamorig:LeftUpLeg', -0.08, 0, 0.04);
       this.bendBone('mixamorig:RightUpLeg', -0.08, 0, -0.04);
       this.bendBone('mixamorig:Head', -0.04, Math.sin(this.idleT * 0.45) * 0.08, 0);

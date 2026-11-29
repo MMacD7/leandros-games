@@ -29,10 +29,10 @@ const params = new URLSearchParams(location.search);
 
 // ---------------- quality tiers ----------------
 const TIERS = [
-  { tier: 0, name: 'Low', pr: 1.0, shadow: 512, shadowR: 30, grass: 3200, grassR: 30, draw: 360, lodDist: 60, enemies: 6 },
-  { tier: 1, name: 'Medium', pr: 1.3, shadow: 1024, shadowR: 36, grass: 6500, grassR: 40, draw: 460, lodDist: 90, enemies: 8 },
-  { tier: 2, name: 'High', pr: 1.7, shadow: 2048, shadowR: 42, grass: 11000, grassR: 48, draw: 580, lodDist: 125, enemies: 10 },
-  { tier: 3, name: 'Ultra', pr: 2.0, shadow: 2048, shadowR: 48, grass: 16000, grassR: 56, draw: 720, lodDist: 170, enemies: 12 },
+  { tier: 0, name: 'Low', pr: 1.0, shadow: 512, shadowR: 30, grass: 3200, grassR: 30, draw: 360, lodDist: 60, enemies: 6, lively: 9 },
+  { tier: 1, name: 'Medium', pr: 1.3, shadow: 1024, shadowR: 36, grass: 6500, grassR: 40, draw: 460, lodDist: 90, enemies: 8, lively: 12 },
+  { tier: 2, name: 'High', pr: 1.7, shadow: 2048, shadowR: 42, grass: 11000, grassR: 48, draw: 580, lodDist: 125, enemies: 10, lively: 13 },
+  { tier: 3, name: 'Ultra', pr: 2.0, shadow: 2048, shadowR: 48, grass: 16000, grassR: 56, draw: 720, lodDist: 170, enemies: 12, lively: 14 },
 ];
 // iPhone and iPad never drop below these pixel ratios. Auto-quality still cuts shadows, grass and draw distance first.
 const IOS_PR = [1.5, 1.75, 2.0, 2.0];
@@ -209,6 +209,10 @@ function levelUI() {
   $('citybar').classList.toggle('hidden', level !== 'city'); $('farmbar').classList.toggle('hidden', level !== 'farm');
   if (level === 'farm' && game && game.farm) game.farm.bar();
 }
+function clearBannerToast() {
+  const b = $('banner'); if (b) { b.classList.remove('show', 'rb', 'ip'); b.style.fontSize = ''; b.textContent = ''; } bannerT = 0;
+  const t = $('toast'); if (t) { t.classList.remove('show'); t.textContent = ''; } toastT = 0;
+}
 function clearShout() {
   const el = $('shout'); if (!el) return;
   el.classList.remove('show'); el.textContent = ''; shoutT = 0;
@@ -216,7 +220,7 @@ function clearShout() {
 function setLevel(lv) {
   if (!['peak', 'city', 'ocean', 'farm'].includes(lv)) lv = 'jungle'; // v5.18.0: Stompolis (The Swing Boy) is hidden; anything else falls back to Jungle Island
   if (game && game.timers) game.timers.length = 0;
-  clearShout();
+  clearShout(); clearBannerToast(); rbCd = 0; // v5.19.1: a banner, toast or Ricky & Bobby cooldown from the last level must not follow Leandro through the loading screen
   if (lv !== 'stomp') { const win = $('stompwin'); if (win) win.classList.add('hidden'); }
   if (lv === level && world === worlds[lv]) return;
   level = lv; world = makeWorld(lv); world.applyQuality(Q); applyEnv(lv);
@@ -231,8 +235,8 @@ function travel(lv) {
   if (!['peak', 'city', 'ocean', 'farm'].includes(lv)) lv = 'jungle'; // v5.18.0: Stompolis hidden
   if (lv === level) return;
   voice.say(lv === 'peak' ? 'Welcome to Dragon Peak!' : lv === 'city' ? 'Welcome to Mega City Smash!' : lv === 'ocean' ? 'Welcome to Deep Sea Showdown!' : lv === 'farm' ? 'Welcome to Farty Poop Farm!' : lv === 'stomp' ? 'Welcome to Stompolis!' : 'Welcome to Jungle Island!', { prio: 2, cd: 1500, replace: true });
-  const L = $('loading'); $('load-t').textContent = lv === 'peak' ? 'Flying to Dragon Peak… 🐉' : lv === 'city' ? 'Stomping into Mega City… 🏙️' : lv === 'ocean' ? 'Diving into the Deep Sea… 🌊🦈' : lv === 'farm' ? 'Driving the tractor to Farty Poop Farm… 🚜💩' : lv === 'stomp' ? 'Swinging into Stompolis…' : 'Sailing to Jungle Island… 🌴'; $('load-bar').style.width = '60%'; L.classList.remove('hidden');
-  setTimeout(() => { try { setLevel(lv); renderer.compile(scene, camera); } finally { $('load-bar').style.width = '100%'; setTimeout(() => L.classList.add('hidden'), 120); } }, 40);
+  const L = $('loading'); $('load-t').textContent = lv === 'peak' ? 'Flying to Dragon Peak… 🐉' : lv === 'city' ? 'Stomping into Mega City… 🏙️' : lv === 'ocean' ? 'Diving into the Deep Sea… 🌊🦈' : lv === 'farm' ? 'Driving the tractor to Farty Poop Farm… 🚜💩' : lv === 'stomp' ? 'Swinging into Stompolis…' : 'Sailing to Jungle Island… 🌴'; $('load-bar').style.width = '60%'; L.classList.toggle('under-ui', screen === 'title'); L.classList.remove('hidden'); // v5.19.1: from the title the card row stays on top, so the loading screen must not paint a second "Leandro's" behind it
+  setTimeout(() => { try { setLevel(lv); renderer.compile(scene, camera); } finally { $('load-bar').style.width = '100%'; setTimeout(() => { L.classList.add('hidden'); L.classList.remove('under-ui'); }, 120); } }, 40);
 }
 // title: two rivals face off and roar at each other in front of the volcano
 const TITLE = { x: 16, z: 181 };
@@ -276,7 +280,10 @@ const hud = {
   say(t, o) { return voice.say(t, o); },
   // the big one: every battle win, wave clear and boss KO
   leandroWins(sub) { const n = performance.now(); if (n - (hud.winAt || -1e9) < 3500) return; hud.winAt = n; hud.banner('🏆 LEANDRO WINS! 🏆', 4, true); voice.say('Leandro wins!', { prio: 3, cd: 2500 }); if (sub) hud.toast(sub); },
-  banner(t, lvl = 1, win = false) { const el = $('banner'); el.textContent = t; el.className = 'lv' + lvl + (win ? ' win' : ''); void el.offsetWidth; el.classList.add('show'); bannerT = 1.6 + lvl * 0.2; },
+  banner(t, lvl = 1, win = false) { const el = $('banner'); el.textContent = t; el.className = 'lv' + lvl + (win ? ' win' : ''); el.style.fontSize = ''; el.style.setProperty('--pop', '2.4'); if (t.length > 14 && !win) el.classList.add('ip');
+    // v5.19.1: the pop-in starts at 2.4x size, so a long line (EXPEDITION STAMP! +25) was wider than the screen and got clipped. Fit the text to the viewport first, then cap the pop-in so it never leaves the screen.
+    const vw = window.innerWidth * 0.94; let w = el.offsetWidth * 1.06; if (w > vw) { el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * vw / w).toFixed(1) + 'px'; w = el.offsetWidth * 1.06; } el.style.setProperty('--pop', Math.max(1, Math.min(2.4, vw / Math.max(1, w))).toFixed(2));
+    void el.offsetWidth; el.classList.add('show'); bannerT = 1.6 + lvl * 0.2; },
   combo(n) { const el = $('combo'); if (n >= 3) { el.innerHTML = `<b>${n}</b> HIT COMBO`; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('show', 'pop'); } else el.classList.remove('show'); },
   victory() { music.victory(); },
   logoBoom() { const el = document.querySelector('#title .logo'); el.classList.remove('boom'); void el.offsetWidth; el.classList.add('boom'); },
